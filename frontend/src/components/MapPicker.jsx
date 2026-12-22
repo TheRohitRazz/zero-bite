@@ -1,0 +1,18 @@
+import React,{useEffect,useState} from 'react';
+import {MapContainer,TileLayer,Marker,Polygon,useMapEvents,useMap} from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerRetina from 'leaflet/dist/images/marker-icon-2x.png';
+import shadow from 'leaflet/dist/images/marker-shadow.png';
+L.Icon.Default.mergeOptions({iconUrl:markerIcon,iconRetinaUrl:markerRetina,shadowUrl:shadow});
+const ll=p=>[p[1],p[0]];
+function Clicks({click}){useMapEvents({click:e=>click?.([e.latlng.lng,e.latlng.lat])});return null}
+function Focus({center,zoom}){const map=useMap();useEffect(()=>{if(center)map.setView(ll(center),zoom||map.getZoom())},[center?.[0],center?.[1],zoom]);return null}
+export function MapPicker({shop,point,boundary=[],onPoint,onShop,onBoundary,admin=false}){
+ const [mode,setMode]=useState('shop'),[focus,setFocus]=useState(null),[gpsError,setGpsError]=useState('');
+ const initial=shop||point||[78.9629,20.5937];
+ function click(p){if(!admin)onPoint?.(p);else if(mode==='shop')onShop?.(p);else if(boundary.length<100)onBoundary?.([...boundary,p])}
+ function locate(){setGpsError('');if(!navigator.geolocation)return setGpsError('Geolocation not supported. Tap the map instead.');navigator.geolocation.getCurrentPosition(pos=>{const p=[pos.coords.longitude,pos.coords.latitude];setFocus(p);if(admin){onShop(p);setMode('shop')}else onPoint(p)},()=>setGpsError('Location permission denied or unavailable. Tap the map instead.'),{enableHighAccuracy:true,timeout:15000})}
+ return <div className="mapblock"><div className="maptoolbar">{admin&&<><button type="button" className={mode==='shop'?'primary':'secondary'} onClick={()=>setMode('shop')}>Set shop pin</button><button type="button" className={mode==='boundary'?'primary':'secondary'} onClick={()=>setMode('boundary')}>Draw boundary</button><button type="button" className="secondary" onClick={()=>onBoundary(boundary.slice(0,-1))} disabled={!boundary.length}>Undo point</button><button type="button" className="secondary" onClick={()=>onBoundary([])}>Clear boundary</button></>}<button type="button" className="secondary" onClick={locate}>Use current location</button></div>{gpsError&&<p className="notice error">{gpsError}</p>}<MapContainer center={ll(initial)} zoom={shop||point?14:5} scrollWheelZoom className="leafletmap"><TileLayer attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/><Clicks click={click}/><Focus center={focus} zoom={focus?16:undefined}/>{boundary.length>=3&&<Polygon positions={boundary.map(ll)} pathOptions={{color:'#286b3c',fillOpacity:0.20}}/>}{shop&&<Marker position={ll(shop)} draggable={admin} eventHandlers={{dragend:e=>{const p=e.target.getLatLng();onShop?.([p.lng,p.lat])}}}/>} {admin&&boundary.map((p,i)=><Marker key={i} position={ll(p)} draggable eventHandlers={{dragend:e=>{let next=boundary.slice();const q=e.target.getLatLng();next[i]=[q.lng,q.lat];onBoundary(next)}}}/>)}{!admin&&point&&<Marker position={ll(point)} draggable eventHandlers={{dragend:e=>{const p=e.target.getLatLng();onPoint([p.lng,p.lat])}}}/>}</MapContainer><p className="muted small">{admin?(mode==='shop'?'Tap the map to locate your shop.':'Click points in order around your service area. Drag pins to edit.'):'Tap the map or drag the pin to your delivery entrance. GPS may be approximate.'}</p>{admin&&<p className="small">{boundary.length} boundary points · {shop?shop.map(v=>v.toFixed(5)).join(', '):'Shop not placed'}</p>}</div>
+}
