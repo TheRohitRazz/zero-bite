@@ -1,6 +1,5 @@
 import express from 'express';
 import mongoose from 'mongoose';
-import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -21,11 +20,6 @@ import {hmac,safeEqual,fail} from './utils/security.js';
 checkConfig();
 await mongoose.connect(config.mongo);
 console.log("MONGODB connected");
-
-app.use(cors({
-    origin: process.env.APP_URL,
-    credentials: true
-}));
 
 await Promise.all([Order.init(),User.init(),Product.init(),Settings.init()]);
 const app=express();
